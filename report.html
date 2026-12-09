@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Property due-diligence report</title>
+    <link rel="stylesheet" href="report.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="wordmark" href="report.html"><span>AU</span> PROPERTY INTELLIGENCE</a>
+      <div class="topbar-note">LOCAL REPORT · ADDRESS SHARED ONLY ON LIVE CHECK</div>
+    </header>
+
+    <main class="page">
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">INVESTMENT DUE DILIGENCE</p>
+          <h1 id="property-address">Property report</h1>
+          <p class="subline" id="property-source"></p>
+        </div>
+        <button id="print-button" class="print-button" type="button">Print / save PDF</button>
+      </section>
+
+      <section class="notice" aria-label="Important limitation">
+        <span class="notice-icon" aria-hidden="true">i</span>
+        <div>
+          <strong>This is a research checklist, not an automated overlay determination.</strong>
+          <p>No result is assumed without evidence. Open the official sources below and confirm each result for the exact parcel. Address matches and public map layers can be incomplete; exact parcel, title and local planning checks are still required.</p>
+        </div>
+      </section>
+
+      <section class="live-check" id="live-check" aria-live="polite">
+        <div>
+          <strong id="live-check-title">Live authoritative check</strong>
+          <p id="live-check-detail">No live parcel check has been run.</p>
+        </div>
+        <button id="live-check-button" class="print-button" type="button">Run state check</button>
+      </section>
+
+      <section class="summary-grid" id="summary-grid" aria-label="Report summary"></section>
+
+      <section class="section-heading">
+        <div>
+          <p class="eyebrow">PROPERTY RISK & OPPORTUNITY</p>
+          <h2>1. Statutory & Overlay Risk Matrix</h2>
+        </div>
+        <span class="pending-count" id="pending-count"></span>
+      </section>
+      <section class="matrix-wrap">
+        <table class="risk-matrix">
+          <thead><tr><th>Check Category</th><th>Status / Action</th><th>Specific Codes & Portal to Verify</th></tr></thead>
+          <tbody id="risk-matrix"></tbody>
+        </table>
+      </section>
+
+      <section class="section-heading source-heading">
+        <div><p class="eyebrow">GROWTH & LIVEABILITY</p><h2>2. Infrastructure & Growth Catalysts</h2></div>
+      </section>
+      <div class="detail-grid" id="infrastructure-grid"></div>
+
+      <section class="section-heading">
+        <div><p class="eyebrow">SUBURB CONTEXT</p><h2 id="suburb-heading">3. Suburb & Liveability Snapshot</h2></div>
+      </section>
+      <div class="detail-grid" id="suburb-grid"></div>
+
+      <section class="section-heading">
+        <div><p class="eyebrow">VALUATION CHECK</p><h2>4. Valuation & Negotiation Strategy</h2></div>
+      </section>
+      <div class="detail-grid" id="valuation-grid"></div>
+
+      <section class="section-heading source-heading">
+        <div>
+          <p class="eyebrow">PRIMARY RESEARCH</p>
+          <h2>Official source portals</h2>
+        </div>
+      </section>
+      <p class="section-intro">Search the exact parcel or lot/plan. A listing address alone is not sufficient to determine an overlay.</p>
+      <section class="sources-grid" id="sources-grid"></section>
+
+      <section class="investor-notes">
+        <p class="eyebrow">INVESTMENT COMMITTEE NOTES</p>
+        <h2>Record the evidence</h2>
+        <div class="notes-grid">
+          <label>Parcel / lot and plan<input placeholder="Record from title or council records"></label>
+          <label>Key finding<textarea rows="3" placeholder="What did the source show?"></textarea></label>
+          <label>Follow-up / adviser<input placeholder="Planner, conveyancer, engineer, insurer…"></label>
+        </div>
+        <p class="note-foot">Notes are kept in this open report tab only; they are not saved when the tab is closed.</p>
+      </section>
+
+      <footer class="disclaimer">
+        This tool does not provide legal, planning, tax, valuation, lending, engineering, insurance, or investment advice. Confirm flood, heritage, airport, zoning, title, easement, contamination, and approval matters with the responsible authority and appropriately qualified professionals before relying on them.
+      </footer>
+    </main>
+    <script src="report-nsw.js"></script>
+    <script src="report-vic.js"></script>
+    <script src="report-qld.js"></script>
+    <script src="report-wa.js"></script>
+    <script src="report-sa.js"></script>
+    <script src="report-tas.js"></script>
+    <script src="report-act.js"></script>
+    <script src="report-nt.js"></script>
+    <script src="report.js"></script>
+  </body>
+</html>

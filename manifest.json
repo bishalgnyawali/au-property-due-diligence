@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "AU Property Due Diligence",
+  "version": "0.1.0",
+  "description": "Build a local due-diligence checklist from an Australian property listing.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": [
+    "https://services.slip.wa.gov.au/*",
+    "https://public-services.slip.wa.gov.au/*",
+    "https://mapprod2.environment.nsw.gov.au/*",
+    "https://spatial-gis.information.qld.gov.au/*",
+    "https://services.thelist.tas.gov.au/*",
+    "https://lsa1.geohub.sa.gov.au/*",
+    "https://services.geohub.sa.gov.au/*",
+    "https://nrmaps.nt.gov.au/*",
+    "https://services1.arcgis.com/*",
+    "https://plan-gis.mapshare.vic.gov.au/*",
+    "https://nominatim.openstreetmap.org/*"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Property due diligence",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  }
+}

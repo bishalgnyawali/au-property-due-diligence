@@ -1,0 +1,133 @@
+:root {
+  color-scheme: light;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  color: #172521;
+  background: #f5f7f4;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  width: 360px;
+  margin: 0;
+  background: #f5f7f4;
+}
+
+button, textarea, select { font: inherit; }
+
+.popup { padding: 21px; }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 21px;
+}
+
+.brand-mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 12px;
+  background: #183c32;
+  color: #d7ed9f;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+
+.eyebrow {
+  margin: 0 0 3px;
+  color: #587268;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+
+h1 { margin: 0; font-size: 19px; letter-spacing: -.03em; }
+
+.import-button, .primary-button {
+  width: 100%;
+  min-height: 43px;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.import-button {
+  border: 1px solid #d6dfd8;
+  background: #fff;
+  color: #183c32;
+  text-align: left;
+  padding: 0 13px;
+}
+
+.import-button span { margin-right: 7px; color: #458464; font-size: 17px; }
+.import-button:hover { border-color: #8db4a0; background: #fbfdfb; }
+
+.privacy-note {
+  margin: 8px 0 20px;
+  color: #6b7771;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+form { display: grid; gap: 8px; }
+label { margin-top: 2px; color: #42564d; font-size: 11px; font-weight: 700; }
+
+textarea, select {
+  width: 100%;
+  border: 1px solid #d6dfd8;
+  border-radius: 8px;
+  background: #fff;
+  color: #172521;
+  outline: none;
+}
+
+textarea { min-height: 58px; padding: 10px; resize: vertical; }
+select { height: 39px; padding: 0 10px; }
+textarea:focus, select:focus { border-color: #56896d; box-shadow: 0 0 0 3px #e4efe7; }
+
+.listing-details {
+  margin-top: 4px;
+  border: 1px solid #d6dfd8;
+  border-radius: 8px;
+  background: #fff;
+  padding: 9px 10px;
+}
+.listing-details summary { color: #42564d; cursor: pointer; font-size: 11px; font-weight: 700; }
+.listing-details label { display: block; margin-top: 9px; }
+.listing-details input {
+  width: 100%;
+  height: 39px;
+  border: 1px solid #d6dfd8;
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 10px;
+  color: #172521;
+  outline: none;
+}
+
+.form-message { min-height: 14px; margin: 0; color: #9c4a34; font-size: 11px; }
+
+.primary-button {
+  background: #183c32;
+  color: #fff;
+  text-align: left;
+  padding: 0 13px;
+}
+
+.primary-button span { float: right; color: #d7ed9f; font-size: 18px; }
+.primary-button:hover { background: #245344; }
+
+footer {
+  margin-top: 16px;
+  border-top: 1px solid #e0e6e1;
+  padding-top: 12px;
+  color: #758179;
+  font-size: 10px;
+  line-height: 1.45;
+}
