@@ -11,14 +11,31 @@ function parseQldAddress(address) {
   const parts = normalized.split(",").map((part) => part.trim()).filter(Boolean);
   if (parts.length < 2) return null;
 
-  const streetMatch = parts[0].match(/^(\d+[A-Za-z]?(?:-\d+[A-Za-z]?)?)\s+(.+)$/);
+  let streetPart = parts[0];
+  let locality = parts[1];
+  let unitNumber = "";
+
+  if (/^(?:UNIT|APT|APARTMENT|FLAT|SUITE)\b/i.test(streetPart) && /^\d/.test(parts[1] || "") && parts[2]) {
+    unitNumber = streetPart.replace(/^(?:UNIT|APT|APARTMENT|FLAT|SUITE)\s*/i, "").trim();
+    streetPart = parts[1];
+    locality = parts[2];
+  }
+
+  const slashUnit = streetPart.match(/^(?:(?:UNIT|APT|APARTMENT|FLAT|SUITE)\s*)?([A-Z0-9-]+)\s*\/\s*(\d+[A-Za-z]?(?:-\d+[A-Za-z]?)?)\s+(.+)$/i);
+  if (slashUnit) {
+    unitNumber = slashUnit[1];
+    streetPart = `${slashUnit[2]} ${slashUnit[3]}`;
+  }
+
+  const streetMatch = streetPart.match(/^(\d+[A-Za-z]?(?:-\d+[A-Za-z]?)?)\s+(.+)$/);
   if (!streetMatch || !parts[1]) return null;
 
   return {
     number: streetMatch[1],
     street: streetMatch[2],
-    locality: parts[1],
-    postcode: postcodeMatch?.[1] || ""
+    locality,
+    postcode: postcodeMatch?.[1] || "",
+    unitNumber
   };
 }
 

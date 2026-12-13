@@ -191,6 +191,7 @@ function renderSummary(report) {
 
 function renderMatrix(report) {
   const route = stateRoutes[report.state];
+  const nswVicLiveScreen = ["NSW", "VIC"].includes(report.state);
   const checkCount = ["QLD", "SA", "TAS", "ACT", "NT"].includes(report.state) ? 8 : 7;
   if (!route) {
     pendingCount.textContent = `${checkCount} checks · jurisdiction not identified`;
@@ -215,9 +216,15 @@ function renderMatrix(report) {
     ...(report.state === "NT"
       ? [["Environmental / Natural Values", "VERIFY ON PORTAL", "Check mapped parks/reserves, important wetlands and conservation-significance sites; selected layers are screening only and no hit is not an environmental clearance."]]
       : []),
-    ["Airport / Flight Path", "VERIFY ON PORTAL", `${route?.airport[2] || "Check ANEF and flight-path maps"}; WebTrak and <3,000 ft paths`],
-    ["Utilities / Easements", "VERIFY ON PORTAL", "Check Digital Atlas of Australia, RFNSA towers, HV transmission easements, title easements and council infrastructure maps"],
-    ["Zoning Development Potential", "VERIFY ON PORTAL", "Confirm minimum lot size, density caps, subdivision/granny flat/duplex feasibility and lot registration"]
+    ["Airport / Flight Path", nswVicLiveScreen ? "RUN LIVE CHECK" : "VERIFY ON PORTAL", nswVicLiveScreen
+      ? "Run the state check for mapped airport-planning/noise layers; low-altitude flight paths and WebTrak still require separate review."
+      : `${route?.airport[2] || "Check ANEF and flight-path maps"}; WebTrak and <3,000 ft paths`],
+    ["Utilities / Easements", nswVicLiveScreen ? "RUN LIVE CHECK" : "VERIFY ON PORTAL", nswVicLiveScreen
+      ? "Run the state check for mapped electricity lines/substations; title easements, local distribution, telecoms and other utilities still require verification."
+      : "Check Digital Atlas of Australia, RFNSA towers, HV transmission easements, title easements and council infrastructure maps"],
+    ["Zoning Development Potential", nswVicLiveScreen ? "RUN LIVE CHECK" : "VERIFY ON PORTAL", nswVicLiveScreen
+      ? "Run the state check for zoning, lot-size/height controls where available and development-related overlays; verify actual feasibility with council and title records."
+      : "Confirm minimum lot size, density caps, subdivision/granny flat/duplex feasibility and lot registration"]
   ];
   rows.forEach(([category, status, action]) => {
     const tr = document.createElement("tr");
@@ -295,10 +302,24 @@ function renderSources(report) {
     const card = makeElement("article", "source-card");
     card.append(
       makeElement("h3", "source-name", "VicPlan public map services"),
-      makeElement("p", "source-detail", "The live check matches a normalized address and postcode to one VicPlan property record, follows its property identifier to one linked parcel geometry, then queries selected zone, overlay, BMO/BPA and Heritage Register layers. It does not independently confirm active address status or exact address-point containment; title, local flood studies, permits and council controls still require confirmation.")
+      makeElement("p", "source-detail", "The live check matches a normalized address and postcode to one VicPlan property record, follows its property identifier to one linked parcel geometry, then queries selected zone, overlay, BMO/BPA, Heritage Register, airport-environs/ANEF and national electricity layers. It does not independently confirm active address status or exact address-point containment; title easements, low-altitude flight paths, local flood studies, permits and council controls still require confirmation.")
     );
     const link = makeElement("a", "source-link", "Open VicPlan map services ↗");
     link.href = "https://plan-gis.mapshare.vic.gov.au/arcgis/rest/services/Planning/";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    card.append(link);
+    sourcesGrid.append(card);
+  }
+  if (["NSW", "VIC"].includes(report.state)) {
+    const card = document.createElement("article");
+    card.className = "source-card";
+    card.append(
+      makeElement("h3", "source-name", "Geoscience Australia — Electricity Infrastructure"),
+      makeElement("p", "source-detail", "The live check screens the matched parcel against mapped national power lines and substations. Dataset coverage is not a title or easement search and does not include every local distribution, telecommunications, water or gas asset.")
+    );
+    const link = makeElement("a", "source-link", "Open electricity infrastructure service ↗");
+    link.href = "https://services.ga.gov.au/gis/rest/services/Electricity_Infrastructure/MapServer";
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     card.append(link);

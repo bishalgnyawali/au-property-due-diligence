@@ -14,6 +14,17 @@ const vicZoneService = `${vicServiceRoot}/PlanningPortal/PORTAL_PlanningSchemeZo
 const vicOverlayService = `${vicServiceRoot}/PlanningPortal/PORTAL_PlanningSchemeOverlays/MapServer/0`;
 const vicBushfireService = `${vicServiceRoot}/Planning/VicPlan_Bushfire/MapServer`;
 const vicHeritageService = `${vicServiceRoot}/Planning/VicPlan_Heritage/MapServer/2`;
+const vicAirportLayers = [
+  { key: "melbourneAnEF20", label: "Melbourne Airport ANEF 20", url: `${vicServiceRoot}/Planning/Melbourne_Airport_Master_Plan_2022_VicPlan/MapServer/12` },
+  { key: "melbourneAnEF25", label: "Melbourne Airport ANEF 25", url: `${vicServiceRoot}/Planning/Melbourne_Airport_Master_Plan_2022_VicPlan/MapServer/11` },
+  { key: "melbourneAnEF30", label: "Melbourne Airport ANEF 30", url: `${vicServiceRoot}/Planning/Melbourne_Airport_Master_Plan_2022_VicPlan/MapServer/10` },
+  { key: "melbourneAnEF35", label: "Melbourne Airport ANEF 35", url: `${vicServiceRoot}/Planning/Melbourne_Airport_Master_Plan_2022_VicPlan/MapServer/9` },
+  { key: "avalonAnEF", label: "Avalon Airport ANEF 2031", url: `${vicServiceRoot}/Radius/Airport_environs/MapServer/3` }
+];
+const vicElectricityLayers = [
+  { key: "substations", label: "Geoscience Australia substations", url: "https://services.ga.gov.au/gis/rest/services/Electricity_Infrastructure/MapServer/0" },
+  { key: "powerLines", label: "Geoscience Australia power lines", url: "https://services.ga.gov.au/gis/rest/services/Electricity_Infrastructure/MapServer/2" }
+];
 
 function normalizeVicAddressLabel(value) {
   return String(value || "")
@@ -39,11 +50,29 @@ function parseVicAddress(address) {
   const stateMatch = normalized.match(/\b(VIC|VICTORIA|NSW|QLD|WA|SA|TAS|ACT|NT)\b(?:\s+\d{4})?\s*$/i);
   if (parts.length < 2 || (stateMatch && !/^(?:VIC|VICTORIA)$/i.test(stateMatch[1]))) return null;
 
-  const streetMatch = parts[0].replace(/^\s*#\s*/, "").match(/^(\d+[A-Za-z]?(?:-\d+[A-Za-z]?)?)\s+(.+)$/);
-  const locality = parts[1]
+  let streetPart = parts[0].replace(/^\s*#\s*/, "");
+  let locality = parts[1]
     .replace(/\b(?:VIC|VICTORIA|AUSTRALIA)\b/gi, "")
     .replace(/\b\d{4}\b/g, "")
     .trim();
+  let unitNumber = "";
+
+  if (/^(?:UNIT|APT|APARTMENT|FLAT|SUITE)\b/i.test(streetPart) && /^\d/.test(parts[1] || "") && parts[2]) {
+    unitNumber = streetPart.replace(/^(?:UNIT|APT|APARTMENT|FLAT|SUITE)\s*/i, "").trim();
+    streetPart = parts[1];
+    locality = parts[2]
+      .replace(/\b(?:VIC|VICTORIA|AUSTRALIA)\b/gi, "")
+      .replace(/\b\d{4}\b/g, "")
+      .trim();
+  }
+
+  const slashUnit = streetPart.match(/^(?:(?:UNIT|APT|APARTMENT|FLAT|SUITE)\s*)?([A-Z0-9-]+)\s*\/\s*(\d+[A-Za-z]?(?:-\d+[A-Za-z]?)?)\s+(.+)$/i);
+  if (slashUnit) {
+    unitNumber = slashUnit[1];
+    streetPart = `${slashUnit[2]} ${slashUnit[3]}`;
+  }
+
+  const streetMatch = streetPart.match(/^(\d+[A-Za-z]?(?:-\d+[A-Za-z]?)?)\s+(.+)$/);
   if (!streetMatch || !locality) return null;
 
   const street = normalizeVicStreet(streetMatch[2]);
@@ -54,9 +83,30 @@ function parseVicAddress(address) {
     street,
     locality,
     postcode,
+    unitNumber,
     uniqueHouseAddress,
     expectedPropertyAddress: normalizeVicAddressLabel(`${uniqueHouseAddress} ${postcode}`)
   };
+}
+
+function escapeVicSql(value) {
+  return String(value || "").replace(/'/g, "''");
+}
+
+function buildVicPropertyWhere(parsedAddress) {
+  const streetParts = parsedAddress.street.split(" ");
+  streetParts.pop();
+  const roadName = streetParts.join(" ");
+  const houseNumber = parsedAddress.number.match(/^\d+/)?.[0];
+  const houseSuffix = parsedAddress.number.slice(houseNumber.length);
+  return [
+    `ADD_HOUSE_NUMBER_1 = ${Number(houseNumber)}`,
+    `ADD_ROAD_NAME = '${escapeVicSql(roadName)}'`,
+    `ADD_LOCALITY_NAME = '${escapeVicSql(parsedAddress.locality.toUpperCase())}'`,
+    "ADD_STATE = 'VIC'",
+    parsedAddress.postcode ? `ADD_POSTCODE = '${escapeVicSql(parsedAddress.postcode)}'` : "",
+    houseSuffix ? `ADD_HOUSE_SUFFIX_1 = '${escapeVicSql(houseSuffix)}'` : ""
+  ].filter(Boolean).join(" AND ");
 }
 
 async function fetchVicArcgisJson(url, parameters, label) {
@@ -155,24 +205,10 @@ async function runLiveVICChecks(report) {
 
   liveCheckButton.disabled = true;
   liveCheckTitle.textContent = "Running Victorian parcel and planning checks";
-  liveCheckDetail.textContent = "Matching an exact VicPlan property and linked cadastral parcel before checking selected layers.";
+  liveCheckDetail.textContent = "Matching an exact VicPlan property to one spatially matching cadastral parcel before checking selected layers.";
   try {
-    const escapeSql = (value) => String(value || "").replace(/'/g, "''");
-    const streetParts = parsedAddress.street.split(" ");
-    streetParts.pop();
-    const roadName = streetParts.join(" ");
-    const houseNumber = parsedAddress.number.match(/^\d+/)?.[0];
-    const houseSuffix = parsedAddress.number.slice(houseNumber.length);
-    const where = [
-      `ADD_HOUSE_NUMBER_1 = ${Number(houseNumber)}`,
-      `ADD_ROAD_NAME = '${escapeSql(roadName)}'`,
-      `ADD_LOCALITY_NAME = '${escapeSql(parsedAddress.locality)}'`,
-      "ADD_STATE = 'VIC'",
-      parsedAddress.postcode ? `ADD_POSTCODE = '${escapeSql(parsedAddress.postcode)}'` : "",
-      houseSuffix ? `ADD_HOUSE_SUFFIX_1 = '${escapeSql(houseSuffix)}'` : ""
-    ].filter(Boolean).join(" AND ");
     const propertyData = await queryVicFeatureLayer(`${vicPropertyService}/0`, {
-      where,
+      where: buildVicPropertyWhere(parsedAddress),
       outFields: "PROP_PFI,PROP_STATUS,ADD_EZI_ADDRESS,ADD_HOUSE_NUMBER_1,ADD_HOUSE_SUFFIX_1,ADD_ROAD_NAME,ADD_ROAD_TYPE,ADD_LOCALITY_NAME,ADD_STATE,ADD_POSTCODE",
       returnGeometry: "true",
       outSR: "4283",
@@ -199,24 +235,27 @@ async function runLiveVICChecks(report) {
     }
 
     const parcelData = await queryVicFeatureLayer(`${vicPropertyService}/1`, {
-      where: `PARV_PFI = '${escapeSql(propertyId)}'`,
-      outFields: "PARCEL_PFI,PARCEL_SPI,PARCEL_STATUS,PARCEL_PLAN_NUMBER,PARCEL_LOT_NUMBER,PARV_PFI",
+      where: "1=1",
+      geometry: JSON.stringify(property.geometry),
+      geometryType: "esriGeometryPolygon",
+      inSR: "4283",
+      spatialRel: "esriSpatialRelContains",
+      outFields: "PARCEL_PFI,PARCEL_SPI,PARCEL_STATUS,PARCEL_PLAN_NUMBER,PARCEL_LOT_NUMBER",
       returnGeometry: "true",
       outSR: "4283",
       resultRecordCount: "20"
     }, "VicPlan parcel service");
     if (parcelData.exceededTransferLimit) {
       liveCheckTitle.textContent = "VIC parcel search is ambiguous";
-      liveCheckDetail.textContent = "VicPlan truncated the linked parcel search, so a unique cadastral parcel cannot be confirmed. No overlay query was run.";
+      liveCheckDetail.textContent = "VicPlan truncated the spatial parcel search, so a unique cadastral parcel cannot be confirmed. No overlay query was run.";
       return;
     }
     const parcelMatches = parcelData.features.filter((feature) =>
-      String(firstVicAttribute(feature.attributes, ["PARV_PFI"])) === String(propertyId)
-      && feature.geometry?.rings?.length
+      feature.geometry?.rings?.length
     );
     if (parcelMatches.length !== 1) {
       liveCheckTitle.textContent = parcelMatches.length ? "VIC parcel match is ambiguous" : "VIC parcel match not confirmed";
-      liveCheckDetail.textContent = `The exact property matched, but VicPlan returned ${parcelMatches.length} linked parcel geometries. No overlay query was run. Verify the title and parcel in VicPlan.`;
+      liveCheckDetail.textContent = `The exact property matched, but VicPlan returned ${parcelMatches.length} spatially matching parcel geometries. No overlay query was run. Verify the title and parcel in VicPlan.`;
       return;
     }
 
@@ -227,7 +266,9 @@ async function runLiveVICChecks(report) {
       { key: "overlays", label: "Planning overlays", url: vicOverlayService, outFields: "ZONE_CODE,ZONE_DESCRIPTION,ZONE_STATUS,SCHEME_CODE" },
       { key: "bmo", label: "Bushfire Management Overlay", url: `${vicBushfireService}/0`, outFields: "OBJECTID" },
       { key: "bpa", label: "Bushfire Prone Areas", url: `${vicBushfireService}/1`, outFields: "OBJECTID" },
-      { key: "heritage", label: "Victorian Heritage Register", url: vicHeritageService, outFields: "OBJECTID" }
+      { key: "heritage", label: "Victorian Heritage Register", url: vicHeritageService, outFields: "OBJECTID" },
+      ...vicAirportLayers,
+      ...vicElectricityLayers
     ], geometry);
     const byKey = new Map(layers.map((layer) => [layer.key, layer]));
     const result = (key) => byKey.get(key);
@@ -242,7 +283,7 @@ async function runLiveVICChecks(report) {
       const row = riskMatrix.querySelector(`[data-category="${category}"]`);
       if (!row) return;
       row.querySelector(".matrix-status").textContent = status;
-      row.cells[2].textContent = detail;
+      if (row.cells[2]) row.cells[2].textContent = detail;
     };
 
     updateRow("Planning Zone", result("zones")?.error ? "CHECK UNAVAILABLE — VERIFY"
@@ -264,6 +305,33 @@ async function runLiveVICChecks(report) {
       : heritageOverlay.length || hasFeatures("heritage") ? "FLAG — HERITAGE MAPPING" : "NO MAPPED HIT — VERIFY",
     `${heritageOverlay.length ? summarizeVicFeatures(heritageOverlay, ["ZONE_CODE", "ZONE_DESCRIPTION"]).join("; ") : "No heritage overlay intersected"}; ${layerSummary("heritage", [])}. Confirm status with council and Heritage Victoria.`);
 
+    const airportOverlay = result("overlays")?.features?.filter((feature) =>
+      /^(?:AEO|MAEO\d*)$/i.test(String(firstVicAttribute(feature.attributes, ["ZONE_CODE"])))
+      || /airport environs|melbourne airport environs/i.test(String(firstVicAttribute(feature.attributes, ["ZONE_DESCRIPTION"])))
+    ) || [];
+    const airportAnEFKeys = vicAirportLayers.map((layer) => layer.key);
+    const airportHits = [
+      ...airportOverlay.map((feature) => summarizeVicFeatures([feature], ["ZONE_CODE", "ZONE_DESCRIPTION"]).join("; ")),
+      ...airportAnEFKeys.filter(hasFeatures).map((key) => layerSummary(key, ["ANEF"]))
+    ].filter(Boolean);
+    const airportErrors = errors.filter((layer) => airportAnEFKeys.includes(layer.key));
+    updateRow("Airport / Flight Path", airportErrors.length ? "PARTIAL AIRPORT SCREEN — VERIFY"
+      : airportHits.length ? "AIRPORT/ANEF MAPPING — VERIFY" : "NO SELECTED AIRPORT HIT — NOT CLEAR",
+    `${airportHits.length ? airportHits.join("; ") : "No AEO/MAEO or queried Melbourne/Avalon ANEF intersection returned"}. This does not cover every Victorian airport or low-altitude flight paths; verify WebTrak and airport-specific controls.`);
+
+    const utilityErrors = errors.filter((layer) => ["substations", "powerLines"].includes(layer.key));
+    const utilityHits = ["substations", "powerLines"].filter(hasFeatures).map((key) => layerSummary(key, ["VOLTAGE", "NAME", "ASSET_NAME"]));
+    updateRow("Utilities / Easements", utilityErrors.length ? "PARTIAL ELECTRICITY SCREEN — VERIFY"
+      : utilityHits.length ? "MAPPED ELECTRICITY ASSET — VERIFY" : "NO MAPPED ELECTRICITY HIT — NOT CLEAR",
+    `${utilityHits.length ? utilityHits.join("; ") : "No Geoscience Australia mapped substation or power-line intersection returned"}. This does not query local distribution, telecommunications, water/gas assets or registered title easements.`);
+
+    const developmentOverlays = result("overlays")?.features?.filter((feature) =>
+      /^(?:DDO|DPO|IPO|DCPO|SBO|PAO)$/i.test(String(firstVicAttribute(feature.attributes, ["ZONE_CODE"])))
+    ) || [];
+    updateRow("Zoning Development Potential", errors.some((layer) => layer.key === "zones" || layer.key === "overlays")
+      ? "PARTIAL ZONE SCREEN — VERIFY FEASIBILITY" : "ZONE/OVERLAY SCREENED — VERIFY FEASIBILITY",
+    `${layerSummary("zones", ["ZONE_CODE", "ZONE_DESCRIPTION"])}${developmentOverlays.length ? `; mapped development-related overlays: ${summarizeVicFeatures(developmentOverlays, ["ZONE_CODE", "ZONE_DESCRIPTION"]).join("; ")}` : "; no selected DDO/DPO/IPO/DCPO/SBO/PAO overlay intersected"}. Lot-area standards, density, subdivision, granny-flat/duplex eligibility, title restrictions and permit history still require council/title confirmation.`);
+
     const parcelAttributes = parcel.attributes || {};
     const plan = firstVicAttribute(parcelAttributes, ["PARCEL_PLAN_NUMBER"]);
     const lot = firstVicAttribute(parcelAttributes, ["PARCEL_LOT_NUMBER"]);
@@ -277,12 +345,14 @@ async function runLiveVICChecks(report) {
     }
     liveCheckTitle.textContent = `VIC property and parcel matched${errors.length ? " — PARTIAL DATA" : ""}`;
     liveCheckDetail.textContent = [
-      `${firstVicAttribute(property.attributes, ["ADD_EZI_ADDRESS"])} matched to one property and one linked parcel (${spi || "parcel reference unavailable"}).`,
+      `${firstVicAttribute(property.attributes, ["ADD_EZI_ADDRESS"])} matched to one property and one spatially matched parcel (${spi || "parcel reference unavailable"}).`,
       layerSummary("zones", ["ZONE_CODE", "ZONE_DESCRIPTION"]),
       layerSummary("overlays", ["ZONE_CODE", "ZONE_DESCRIPTION"]),
       layerSummary("bmo", []),
       layerSummary("bpa", []),
       layerSummary("heritage", []),
+      `Airport screen: ${airportHits.length ? airportHits.join("; ") : "no selected airport/ANEF hit returned"}; low-altitude paths are not covered.`,
+      `Electricity screen: ${utilityHits.length ? utilityHits.join("; ") : "no mapped power-line or substation intersection returned"}; title easements are not covered.`,
       errors.length ? `Unavailable or truncated layers: ${errors.map((layer) => `${layer.label}: ${layer.error || "result truncated"}`).join("; ")}.` : "",
       "Planning overlays do not establish ownership, title interests, local flood risk or development feasibility."
     ].filter(Boolean).join(" ");

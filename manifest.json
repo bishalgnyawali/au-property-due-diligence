@@ -14,6 +14,8 @@
     "https://services.geohub.sa.gov.au/*",
     "https://nrmaps.nt.gov.au/*",
     "https://services1.arcgis.com/*",
+    "https://services.ga.gov.au/*",
+    "https://api.apps1.nsw.gov.au/*",
     "https://plan-gis.mapshare.vic.gov.au/*",
     "https://nominatim.openstreetmap.org/*"
   ],

@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "test": "node --test tests/report-addresses.test.js"
+    "test": "node --test tests/report-addresses.test.js",
+    "test:coverage": "node --test --experimental-test-coverage tests/report-addresses.test.js"
   }
 }
