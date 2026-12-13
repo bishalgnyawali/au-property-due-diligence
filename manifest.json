@@ -2,12 +2,11 @@
   "manifest_version": 3,
   "name": "AU Property Due Diligence",
   "version": "0.1.0",
-  "description": "Build a local due-diligence checklist from an Australian property listing.",
+  "description": "Build Australian property due-diligence reports from listing details and public planning, hazard and utility maps.",
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": [
     "https://services.slip.wa.gov.au/*",
     "https://public-services.slip.wa.gov.au/*",
-    "https://mapprod2.environment.nsw.gov.au/*",
     "https://spatial-gis.information.qld.gov.au/*",
     "https://services.thelist.tas.gov.au/*",
     "https://lsa1.geohub.sa.gov.au/*",
@@ -16,8 +15,7 @@
     "https://services1.arcgis.com/*",
     "https://services.ga.gov.au/*",
     "https://api.apps1.nsw.gov.au/*",
-    "https://plan-gis.mapshare.vic.gov.au/*",
-    "https://nominatim.openstreetmap.org/*"
+    "https://plan-gis.mapshare.vic.gov.au/*"
   ],
   "icons": {
     "16": "icons/icon16.png",

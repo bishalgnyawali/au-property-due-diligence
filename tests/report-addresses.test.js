@@ -273,6 +273,95 @@ test("VIC parcel check includes airport, electricity and development screening",
   assert.match(detail, /Design and Development Overlay/);
 });
 
+test("national electricity screen checks both layers and retains service errors", async () => {
+  const requests = [];
+  const context = createReportContext(async (url) => {
+    const parsedUrl = new URL(url);
+    requests.push(parsedUrl);
+    if (parsedUrl.pathname.endsWith("/0/query")) {
+      return { ok: true, async json() { return { features: [] }; } };
+    }
+    return {
+      ok: true,
+      async json() { return { error: { code: 400, message: "Invalid geometry" } }; }
+    };
+  });
+  const geometry = {
+    x: 150.75,
+    y: -33.99,
+    spatialReference: { wkid: 4326 }
+  };
+
+  const results = await context.queryNationalElectricityAssets(geometry, 4326, 500);
+
+  assert.equal(results.length, 2);
+  assert.equal(results[0].features.length, 0);
+  assert.match(results[1].error, /Invalid geometry/);
+  assert.equal(requests.length, 2);
+  for (const request of requests) {
+    assert.equal(request.searchParams.get("geometryType"), "esriGeometryPoint");
+    assert.equal(request.searchParams.get("inSR"), "4326");
+    assert.equal(request.searchParams.get("distance"), "500");
+    assert.equal(request.searchParams.get("units"), "esriSRUnit_Meter");
+  }
+});
+
+test("national electricity screen posts large parcel geometries", async () => {
+  const requests = [];
+  const context = createReportContext(async (url, options) => {
+    requests.push({ url: new URL(url), options });
+    return { ok: true, async json() { return { features: [] }; } };
+  });
+  const geometry = {
+    rings: [Array.from({ length: 400 }, (_, index) => [index / 100, index / 200])],
+    spatialReference: { wkid: 7855 }
+  };
+
+  await context.queryNationalElectricityAssets(geometry, 7855);
+
+  assert.equal(requests.length, 2);
+  for (const request of requests) {
+    assert.equal(request.options.method, "POST");
+    const body = new URLSearchParams(request.options.body);
+    assert.equal(body.get("geometry"), JSON.stringify(geometry));
+    assert.equal(body.get("inSR"), "7855");
+  }
+});
+
+test("Queensland spatial queries post large geometries and retain airport distance", async () => {
+  let request;
+  const context = createReportContext(async (url, options) => {
+    request = { url: new URL(url), options };
+    return { ok: true, async json() { return { features: [] }; } };
+  });
+  const geometry = {
+    rings: [Array.from({ length: 400 }, (_, index) => [index / 100, index / 200])],
+    spatialReference: { wkid: 4326 }
+  };
+
+  await context.queryQldArcgisLayer("https://example.test/MapServer/19", geometry, "Airports", false, 5000);
+
+  assert.equal(request.options.method, "POST");
+  const body = new URLSearchParams(request.options.body);
+  assert.equal(body.get("geometry"), JSON.stringify(geometry));
+  assert.equal(body.get("distance"), "5000");
+  assert.equal(body.get("units"), "esriSRUnit_Meter");
+});
+
+test("matrix status tones distinguish findings, data gaps and no-hit verification", () => {
+  const context = createReportContext();
+  const statusElement = { dataset: {}, textContent: "" };
+
+  context.setMatrixStatus(statusElement, "FLAG — MAPPED FLOOD EXTENT");
+  assert.equal(statusElement.dataset.tone, "detected");
+  context.setMatrixStatus(statusElement, "NO MAPPED HIT — NOT CLEAR");
+  assert.equal(statusElement.dataset.tone, "pending");
+  context.setMatrixStatus(statusElement, "VERIFY — NO TAS AIRPORT/ANEF SERVICE");
+  assert.equal(statusElement.dataset.tone, "partial");
+  context.setMatrixStatus(statusElement, "PARTIAL — MAPPED VALUE");
+  assert.equal(statusElement.dataset.tone, "partial");
+});
+
 test("unit addresses retain their unit and parcel identifiers", () => {
   const context = createReportContext();
   const waAddress = context.parseJurisdictionAddress("WA", "# 4/7 Hartley Street, Perth, WA 6000");

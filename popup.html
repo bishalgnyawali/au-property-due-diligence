@@ -13,53 +13,66 @@
         <div>
           <p class="eyebrow">PROPERTY INTELLIGENCE</p>
           <h1>Due diligence</h1>
+          <p class="developer-credit">Developed by Bishal G. · <a href="mailto:bish.gnyawali@gmail.com">bish.gnyawali@gmail.com</a></p>
         </div>
       </header>
 
-      <button class="import-button" id="import-button" type="button">
+      <section class="consent-panel" aria-labelledby="consent-heading">
+        <h2 id="consent-heading">Data use and consent</h2>
+        <p>By agreeing, you allow this extension to read visible listing details (address, price, land size, bedrooms, property type and site domain) only after you click Import; store report details in Chrome local storage; and, only when you run a live check, send the address or parcel geometry to the relevant public map provider. Providers vary by state and include NSW planning services, VicPlan, Queensland spatial services, WA SLIP, SA Geohub, Tasmania LIST, ACT public maps, NT NR Maps and Geoscience Australia. No extension-owned server is used. NT checks may send existing NR Maps session cookies to NR Maps.</p>
+        <a href="privacy-policy.html" target="_blank" rel="noopener">Read the full privacy policy</a>
+        <label class="consent-label" for="privacy-consent">
+          <input id="privacy-consent" type="checkbox">
+          I have read and agree to the data use described above and in the privacy policy.
+        </label>
+      </section>
+
+      <button class="import-button" id="import-button" type="button" disabled>
         <span aria-hidden="true">↙</span>
         Use address from this listing
       </button>
-      <p class="privacy-note">The listing page is read only after your click. Live checks send the address to the selected public data provider.</p>
+      <p class="privacy-note">The active listing page is not read until you agree above and click Import.</p>
 
       <form id="property-form">
-        <label for="address">Property address</label>
-        <textarea id="address" name="address" rows="2" placeholder="e.g. 10 Example Street, Carlton VIC 3053" required></textarea>
+        <fieldset class="property-fields" id="property-fields" disabled>
+          <label for="address">Property address</label>
+          <textarea id="address" name="address" rows="2" placeholder="e.g. 10 Example Street, Carlton VIC 3053" required></textarea>
 
-        <label for="state">State or territory</label>
-        <select id="state" name="state">
-          <option value="">Detect from address</option>
-          <option value="NSW">New South Wales</option>
-          <option value="VIC">Victoria</option>
-          <option value="QLD">Queensland</option>
-          <option value="WA">Western Australia</option>
-          <option value="SA">South Australia</option>
-          <option value="TAS">Tasmania</option>
-          <option value="ACT">Australian Capital Territory</option>
-          <option value="NT">Northern Territory</option>
-        </select>
-
-        <details class="listing-details">
-          <summary>Optional listing data</summary>
-          <label for="price">Price guide or range</label>
-          <input id="price" name="price" type="text" placeholder="e.g. $650,000–$700,000">
-          <label for="land-size">Land size (sqm)</label>
-          <input id="land-size" name="landSize" type="number" min="1" step="1" placeholder="e.g. 450">
-          <label for="bedrooms">Bedrooms</label>
-          <input id="bedrooms" name="bedrooms" type="number" min="0" step="1" placeholder="e.g. 3">
-          <label for="property-type">Property type</label>
-          <select id="property-type" name="propertyType">
-            <option value="">Select type</option>
-            <option value="House">House</option>
-            <option value="Townhouse">Townhouse</option>
-            <option value="Unit">Unit</option>
-            <option value="Land">Land</option>
-            <option value="Other">Other</option>
+          <label for="state">State or territory</label>
+          <select id="state" name="state">
+            <option value="">Detect from address</option>
+            <option value="NSW">New South Wales</option>
+            <option value="VIC">Victoria</option>
+            <option value="QLD">Queensland</option>
+            <option value="WA">Western Australia</option>
+            <option value="SA">South Australia</option>
+            <option value="TAS">Tasmania</option>
+            <option value="ACT">Australian Capital Territory</option>
+            <option value="NT">Northern Territory</option>
           </select>
-        </details>
 
-        <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
-        <button class="primary-button" type="submit">Build due-diligence report <span aria-hidden="true">→</span></button>
+          <details class="listing-details">
+            <summary>Optional listing data</summary>
+            <label for="price">Price guide or range</label>
+            <input id="price" name="price" type="text" placeholder="e.g. $650,000–$700,000">
+            <label for="land-size">Land size (sqm)</label>
+            <input id="land-size" name="landSize" type="number" min="1" step="1" placeholder="e.g. 450">
+            <label for="bedrooms">Bedrooms</label>
+            <input id="bedrooms" name="bedrooms" type="number" min="0" step="1" placeholder="e.g. 3">
+            <label for="property-type">Property type</label>
+            <select id="property-type" name="propertyType">
+              <option value="">Select type</option>
+              <option value="House">House</option>
+              <option value="Townhouse">Townhouse</option>
+              <option value="Unit">Unit</option>
+              <option value="Land">Land</option>
+              <option value="Other">Other</option>
+            </select>
+          </details>
+
+          <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
+          <button class="primary-button" type="submit">Build due-diligence report <span aria-hidden="true">→</span></button>
+        </fieldset>
       </form>
 
       <footer>Research aid only · Verify findings with official records and qualified advisers.</footer>

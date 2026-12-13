@@ -291,11 +291,27 @@ async function runLiveSAChecks(report) {
     const heritageSummary = summarizeSaPlanningRecords(heritageOverlays);
     const environmentSummary = summarizeSaPlanningRecords(environmentOverlays);
     const airportSummary = summarizeSaPlanningRecords(airportOverlays);
+    const addressPoint = {
+      x: Number(exactCandidates[0].location?.x),
+      y: Number(exactCandidates[0].location?.y),
+      spatialReference: { wkid: 4326 }
+    };
+    const electricityResults = Number.isFinite(addressPoint.x) && Number.isFinite(addressPoint.y)
+      ? await queryNationalElectricityAssets(addressPoint, 4326, 500)
+      : [
+          { label: "Geoscience Australia substations", error: "The exact SAPPA address match did not return usable coordinates.", features: [] },
+          { label: "Geoscience Australia power lines", error: "The exact SAPPA address match did not return usable coordinates.", features: [] }
+        ];
+    const electricityHits = electricityResults.filter((result) => result.features.length);
+    const electricityErrors = electricityResults.filter((result) => result.error || result.exceededTransferLimit);
+    const electricitySummary = electricityHits.map((result) =>
+      `${result.label}: ${result.features.length} feature${result.features.length === 1 ? "" : "s"} within 500 m of the address point`
+    );
 
     const updateRow = (category, status, action) => {
       const row = riskMatrix.querySelector(`[data-category="${category}"]`);
       if (!row) return;
-      row.querySelector(".matrix-status").textContent = status;
+      setMatrixStatus(row.querySelector(".matrix-status"), status);
       row.cells[2].textContent = action;
     };
 
@@ -344,8 +360,9 @@ async function runLiveSAChecks(report) {
 
     updateRow(
       "Utilities / Easements",
-      "NOT QUERIED — TITLE REQUIRED",
-      "The SAPPA Planning and Design Code response does not provide registered easements or complete utility-asset coverage. Obtain a current SAILIS title and plan search and confirm services and assets with the relevant utility; no utility or easement check was performed."
+      electricityErrors.length ? (electricityHits.length ? "PARTIAL — ELECTRICITY PROXIMITY" : "ELECTRICITY DATA UNAVAILABLE — TITLE REQUIRED")
+        : electricityHits.length ? "MAPPED ELECTRICITY NEAR ADDRESS — VERIFY" : "NO MAPPED ELECTRICITY WITHIN 500 M — NOT CLEAR",
+      `${electricitySummary.length ? electricitySummary.join("; ") : "No national power line or substation feature returned within 500 m of the matched address point"}${electricityErrors.length ? `. Layer issues: ${electricityErrors.map((result) => result.error || `${result.label} result truncated`).join("; ")}` : ""}. SAPPA does not return parcel geometry; this address-point screen does not confirm parcel intersections, local distribution, other utilities or registered easements. Obtain a current SAILIS title and plan search and verify with the relevant utility.`
     );
 
     const liveCards = summaryGrid.querySelectorAll(".summary-card");
@@ -356,7 +373,7 @@ async function runLiveSAChecks(report) {
         planningSummary.length ? `${planningSummary.join("; ")}.` : "No zone/subzone returned; planning verification remains necessary.",
         floodOverlays.length ? "A P&D Code flood/coastal overlay was returned; this is not a flood determination." : "No P&D Code flood overlay returned; flood risk is not cleared.",
         heritageOverlays.length ? "A P&D Code heritage-related overlay was returned." : "No P&D Code heritage overlay returned; register and local checks remain necessary.",
-        "Parcel geometry, bushfire-prone area, wider natural values, airport noise, utilities, title interests and council confirmation require separate verification."
+        `Parcel geometry, bushfire-prone area, wider natural values, airport noise, ${electricityHits.length ? "local utility assets" : "utility assets"}, title interests and council confirmation require separate verification.`
       ].join(" ");
     }
 
@@ -372,7 +389,7 @@ async function runLiveSAChecks(report) {
     liveCheckDetail.textContent = [
       `${exactCandidates[0].address || report.address}. SAPPA returned planning PID ${parcelId} for locator valuation ${valuation}.`,
       "The planning service does not return parcel geometry or address fields; confirm the boundary in SAPPA and ownership/title interests in SAILIS.",
-      "Planning overlays are screening evidence only. Utility assets, title interests, wider natural values, site-specific flood, bushfire and airport-noise checks remain unverified."
+      `Planning overlays are screening evidence only. ${electricitySummary.length ? `Electricity proximity: ${electricitySummary.join("; ")}. ` : "No national electricity asset hit within 500 m of the address point. "}Parcel geometry, title interests, wider natural values, site-specific flood, bushfire, complete utility coverage and airport-noise/flight-path checks remain unverified.`
     ].join(" ");
   } catch (error) {
     liveCheckTitle.textContent = "South Australia live check unavailable";

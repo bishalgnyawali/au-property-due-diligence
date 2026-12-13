@@ -47,6 +47,21 @@ button, textarea, select { font: inherit; }
 }
 
 h1 { margin: 0; font-size: 19px; letter-spacing: -.03em; }
+.developer-credit { margin: 4px 0 0; color: #758179; font-size: 10px; }
+.developer-credit a { color: #315f48; }
+
+.consent-panel {
+  margin-bottom: 12px;
+  border: 1px solid #d6dfd8;
+  border-radius: 9px;
+  background: #fff;
+  padding: 11px;
+}
+.consent-panel h2 { margin: 0; color: #244b3b; font-size: 12px; }
+.consent-panel p { margin: 6px 0; color: #596a61; font-size: 10px; line-height: 1.45; }
+.consent-panel > a { color: #315f48; font-size: 10px; font-weight: 700; }
+.consent-label { display: flex; align-items: flex-start; gap: 7px; margin-top: 9px; line-height: 1.4; }
+.consent-label input { flex: 0 0 auto; margin: 1px 0 0; accent-color: #315f48; }
 
 .import-button, .primary-button {
   width: 100%;
@@ -67,6 +82,7 @@ h1 { margin: 0; font-size: 19px; letter-spacing: -.03em; }
 
 .import-button span { margin-right: 7px; color: #458464; font-size: 17px; }
 .import-button:hover { border-color: #8db4a0; background: #fbfdfb; }
+.import-button:disabled, .primary-button:disabled { cursor: not-allowed; opacity: .55; }
 
 .privacy-note {
   margin: 8px 0 20px;
@@ -75,7 +91,9 @@ h1 { margin: 0; font-size: 19px; letter-spacing: -.03em; }
   line-height: 1.45;
 }
 
-form { display: grid; gap: 8px; }
+form { display: block; }
+.property-fields { display: grid; gap: 8px; min-width: 0; margin: 0; border: 0; padding: 0; }
+.property-fields:disabled { opacity: .62; }
 label { margin-top: 2px; color: #42564d; font-size: 11px; font-weight: 700; }
 
 textarea, select {

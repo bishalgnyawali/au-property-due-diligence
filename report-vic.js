@@ -282,7 +282,7 @@ async function runLiveVICChecks(report) {
     const updateRow = (category, status, detail) => {
       const row = riskMatrix.querySelector(`[data-category="${category}"]`);
       if (!row) return;
-      row.querySelector(".matrix-status").textContent = status;
+      setMatrixStatus(row.querySelector(".matrix-status"), status);
       if (row.cells[2]) row.cells[2].textContent = detail;
     };
 

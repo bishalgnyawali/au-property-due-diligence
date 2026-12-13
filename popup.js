@@ -2,6 +2,9 @@ const form = document.querySelector("#property-form");
 const addressInput = document.querySelector("#address");
 const stateInput = document.querySelector("#state");
 const message = document.querySelector("#form-message");
+const privacyConsent = document.querySelector("#privacy-consent");
+const propertyFields = document.querySelector("#property-fields");
+const importButton = document.querySelector("#import-button");
 
 const stateCodes = ["NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT", "NT"];
 let importedDetails = null;
@@ -426,7 +429,20 @@ function setMessage(text, isError) {
   message.classList.toggle("error", Boolean(isError));
 }
 
-document.querySelector("#import-button").addEventListener("click", async () => {
+function syncConsentControls() {
+  const consentGiven = privacyConsent.checked;
+  propertyFields.disabled = !consentGiven;
+  importButton.disabled = !consentGiven;
+}
+
+privacyConsent.addEventListener("change", syncConsentControls);
+syncConsentControls();
+
+importButton.addEventListener("click", async () => {
+  if (!privacyConsent.checked) {
+    setMessage("Review and accept the data-use disclosure before importing listing details.", true);
+    return;
+  }
   setMessage("Reading the active page…", false);
   importedDetails = null;
   try {
@@ -474,6 +490,10 @@ document.querySelector("#import-button").addEventListener("click", async () => {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (!privacyConsent.checked) {
+    setMessage("Review and accept the data-use disclosure before creating a report.", true);
+    return;
+  }
   const address = cleanImportedAddress(addressInput.value);
   if (!address) {
     setMessage("Enter a property address to continue.", true);

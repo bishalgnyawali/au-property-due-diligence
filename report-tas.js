@@ -461,6 +461,9 @@ async function runLiveTASChecks(report) {
         .then((results) => ({ results }))
         .catch((error) => ({ error: error.message || String(error) }))
     ]);
+    const electricityResults = await queryNationalElectricityAssets(parcelGeometry, 4326);
+    const electricityHits = electricityResults.filter((result) => result.features.length);
+    const electricityErrors = electricityResults.filter((result) => result.error || result.exceededTransferLimit);
     const resultsByKey = new Map(layerResults.map((result) => [result.key, result]));
     const resultFor = (key) => resultsByKey.get(key);
     const hitsFor = (keys) => keys.flatMap((key) => {
@@ -519,7 +522,7 @@ async function runLiveTASChecks(report) {
     const updateRow = (category, status, action) => {
       const row = riskMatrix.querySelector(`[data-category="${category}"]`);
       if (!row) return;
-      row.querySelector(".matrix-status").textContent = status;
+      setMatrixStatus(row.querySelector(".matrix-status"), status);
       row.cells[2].textContent = action;
     };
 
@@ -592,13 +595,17 @@ async function runLiveTASChecks(report) {
       `${naturalErrors.length ? `Unavailable layer: ${summarizeTasErrors(naturalErrors).join("; ")}. ` : ""}${naturalDescriptions.length ? naturalDescriptions.join("; ") : "No threatened native vegetation community feature was returned in the selected layer"}. This is a screening layer only, not a site survey or environmental clearance; verify other natural values and approval requirements with the relevant authority.`
     );
 
-    const utilityDescriptions = summarizeTasLayers(utilityHits);
+    const utilityDescriptions = [
+      ...summarizeTasLayers(utilityHits),
+      ...electricityHits.map((result) => `${result.label}: ${result.features.length} mapped feature${result.features.length === 1 ? "" : "s"}`)
+    ];
+    const combinedUtilityErrors = [...utilityErrors, ...electricityErrors];
     updateRow(
       "Utilities / Easements",
-      utilityErrors.length
-        ? (utilityHits.length ? "PARTIAL — MAPPED INFRASTRUCTURE" : "CHECK UNAVAILABLE — TITLE REQUIRED")
-        : (mappedInfrastructureHits.length ? "MAPPED INFRASTRUCTURE — TITLE VERIFY" : (utilityHits.length ? "SERVICE AREA MAPPED — TITLE REQUIRED" : "NO MAPPED HIT — TITLE REQUIRED")),
-      `${utilityDescriptions.length ? utilityDescriptions.join("; ") : "No feature returned in the selected TasWater, TasGas and TasNetworks layers"}. Water/sewer serviced land indicates mapped service coverage, not an easement; mapped pipes, lines and corridors do not establish registered rights. Confirm the current title, easements and asset details with Land Tasmania, the relevant utility and council${utilityErrors.length ? `. Unavailable layers: ${summarizeTasErrors(utilityErrors).join("; ")}` : ""}.`
+      combinedUtilityErrors.length
+        ? (utilityHits.length || electricityHits.length ? "PARTIAL — MAPPED INFRASTRUCTURE" : "CHECK UNAVAILABLE — TITLE REQUIRED")
+        : (mappedInfrastructureHits.length || electricityHits.length ? "MAPPED INFRASTRUCTURE — TITLE VERIFY" : (utilityHits.length ? "SERVICE AREA MAPPED — TITLE REQUIRED" : "NO MAPPED HIT — TITLE REQUIRED")),
+      `${utilityDescriptions.length ? utilityDescriptions.join("; ") : "No feature returned in the selected TasWater, TasGas, TasNetworks or national electricity layers"}. Water/sewer serviced land indicates mapped service coverage, not an easement; mapped pipes, lines and corridors do not establish registered rights. Confirm the current title, easements and asset details with Land Tasmania, the relevant utility and council${combinedUtilityErrors.length ? `. Unavailable layers: ${summarizeTasErrors(utilityErrors).join("; ")}${electricityErrors.length ? `; ${electricityErrors.map((result) => result.error || `${result.label} result truncated`).join("; ")}` : ""}` : ""}.`
     );
 
     updateRow(
@@ -608,8 +615,8 @@ async function runLiveTASChecks(report) {
     );
     updateRow(
       "Airport / Flight Path",
-      "VERIFY ON PORTAL",
-      "No parcel-level airport/ANEF layer was queried. Check Airservices WebTrak, applicable ANEF mapping and local flight-path context."
+      "VERIFY — NO TAS AIRPORT/ANEF SERVICE",
+      "The checked LIST layers do not expose parcel-level airport-environs/ANEF or low-altitude flight-path mapping. Check Airservices WebTrak and the applicable airport operator/council sources."
     );
 
     const schoolCard = Array.from(suburbGrid.children).find((card) =>
@@ -627,7 +634,7 @@ async function runLiveTASChecks(report) {
         floodHasMapping ? "Flood mapping returned a raster value or TasWater feature; interpretation and council confirmation remain necessary." : "No flood raster value returned; flood risk is not cleared.",
         heritageHits ? "Heritage/register or planning-scheme mapping intersects." : "No selected heritage feature returned; local verification remains required.",
         naturalHits.length ? "Threatened native vegetation mapping intersects." : "No selected threatened-vegetation feature returned.",
-        "School intake, bushfire, title/easements, local planning confirmation and other overlays remain to be verified."
+        `School intake, bushfire, title/easements and local planning confirmation remain to be verified${electricityHits.length ? "; national electricity infrastructure was mapped" : "; no national electricity feature hit returned"}.`
       ].join(" ");
     }
 
@@ -644,7 +651,7 @@ async function runLiveTASChecks(report) {
       `${addressAttributes.ADDRESS || report.address}. ${parcelReference || "Private cadastral parcel matched"}; matched by ${parcelMatchMethod}.`,
       pidQueryError ? `PID lookup unavailable; exact normalized parcel address was used instead (${pidQueryError}).` : "",
       "LIST cadastral data is not a current title search.",
-      "Flood NoData is not a clearance; verify flood, bushfire, school intake, local planning controls, heritage status, title/easements and approvals with the responsible authorities."
+      `Flood NoData is not a clearance; verify flood, bushfire, school intake, local planning controls, heritage status, title/easements and approvals with the responsible authorities. ${electricityHits.length ? `National electricity screen: ${electricityHits.map((result) => `${result.label} (${result.features.length})`).join("; ")}.` : "No national electricity line/substation hit returned; local utilities and title easements remain unchecked."}`
     ].filter(Boolean).join(" ");
   } catch (error) {
     liveCheckTitle.textContent = "Tasmania live check unavailable";

@@ -490,7 +490,31 @@ async function runLiveACTChecks(report) {
         outFields: "OBJECTID"
       }
     ];
+    const airportNoiseDefinitions = Array.from({ length: 8 }, (_, layerId) => ({
+      key: `airportNoise${layerId}`,
+      label: `ACT airport noise zone ${layerId === 7 ? "airport area" : String.fromCharCode(65 + layerId)}`,
+      url: `${actMapServicesRoot}/Noise_Zones/FeatureServer/${layerId}`,
+      outFields: "NOISE_ZONE,NOISE_DAY,NOISE_NIGHT,TP_ZONE,DESCRIPTION"
+    }));
+    layerDefinitions.push(
+      {
+        key: "airportBoundary",
+        label: "ACT airport boundary",
+        url: `${actMapServicesRoot}/ACTGOV_TRANSPORT_AIRPORT_POLY/FeatureServer/0`,
+        outFields: "*"
+      },
+      {
+        key: "airportFlightLine",
+        label: "ACT airport safeguarding line",
+        url: `${actMapServicesRoot}/ACTGOV_TRANSPORT_AIRPORT_LINE/FeatureServer/0`,
+        outFields: "*"
+      },
+      ...airportNoiseDefinitions
+    );
     const layerResults = await queryActLayers(layerDefinitions, propertyGeometry);
+    const electricityResults = await queryNationalElectricityAssets(propertyGeometry, 7855);
+    const electricityHits = electricityResults.filter((result) => result.features.length);
+    const electricityIssues = electricityResults.filter((result) => result.error || result.exceededTransferLimit);
     const resultsByKey = new Map(layerResults.map((result) => [result.key, result]));
     const resultFor = (key) => resultsByKey.get(key);
     const hitsFor = (keys) => keys.flatMap((key) => {
@@ -512,9 +536,10 @@ async function runLiveACTChecks(report) {
     const updateRow = (category, status, action) => {
       const row = riskMatrix.querySelector(`[data-category="${category}"]`);
       if (!row) return;
-      row.querySelector(".matrix-status").textContent = blockContextOnly
-        ? `BLOCK CONTEXT ONLY — ${status}`
-        : status;
+      setMatrixStatus(
+        row.querySelector(".matrix-status"),
+        blockContextOnly ? `BLOCK CONTEXT ONLY — ${status}` : status
+      );
       row.cells[2].textContent = blockContextOnly
         ? `Whole-block screening only; not unit-specific. ${action}`
         : action;
@@ -590,10 +615,36 @@ async function runLiveACTChecks(report) {
 
     const easementHits = hitsFor(["easements"]);
     const easementIssues = issuesFor(["easements"]);
+    const airportKeys = [
+      "airportBoundary", "airportFlightLine",
+      ...airportNoiseDefinitions.map((definition) => definition.key)
+    ];
+    const airportHits = hitsFor(airportKeys);
+    const airportIssues = issuesFor(airportKeys);
+    const airportSummary = airportHits.map((result) =>
+      summarizeLayer(result, ["NOISE_ZONE", "NOISE_DAY", "NOISE_NIGHT", "DESCRIPTION", "LIFECYCLE_STAGE"])
+    );
+    updateRow(
+      "Airport / Flight Path",
+      airportIssues.length ? (airportHits.length ? "PARTIAL — ACT AIRPORT/NOISE MAPPING" : "CHECK UNAVAILABLE — VERIFY")
+        : airportHits.length ? "ACT AIRPORT/NOISE MAPPING — VERIFY" : "NO ACT AIRPORT/NOISE HIT — NOT CLEAR",
+      `${airportSummary.length ? airportSummary.join("; ") : "No ACT airport boundary, safeguarding line or selected ACT Noise Zone feature intersected the matched geometry"}. These ACT-specific layers do not establish all aircraft routes or low-altitude flights; verify WebTrak and the airport operator's current advice.${airportIssues.length ? ` Layer issues: ${airportIssues.join("; ")}.` : ""}`
+    );
+    const electricitySummary = electricityHits.map((result) =>
+      `${result.label}: ${result.features.length} mapped feature${result.features.length === 1 ? "" : "s"}`
+    );
+    const utilityIssues = [
+      ...easementIssues,
+      ...electricityIssues.map((result) => `${result.label}: ${result.error || "the service truncated the result"}`)
+    ];
     updateRow(
       "Utilities / Easements",
-      easementIssues.length ? (easementHits.length ? "PARTIAL — MAPPED EASEMENT" : "CHECK UNAVAILABLE — TITLE REQUIRED") : (easementHits.length ? "FLAG — MAPPED EASEMENT" : "NO MAPPED HIT — TITLE REQUIRED"),
-      `${easementHits.length ? easementHits.map((result) => summarizeLayer(result, ["PURPOSE", "PURPOSE_LIFECYCLE_STAGE"])).join("; ") : "No ACT easement feature intersected the matched geometry"}. ACT easements are captured from deposited or survey plans and may or may not be registered on the lease. Obtain a current title and plan search and confirm utilities separately.${easementIssues.length ? ` Layer issues: ${easementIssues.join("; ")}.` : ""}`
+      utilityIssues.length ? (easementHits.length || electricityHits.length ? "PARTIAL — MAPPED EASEMENT/ASSET" : "CHECK UNAVAILABLE — TITLE REQUIRED")
+        : easementHits.length || electricityHits.length ? "MAPPED EASEMENT/ASSET — VERIFY TITLE" : "NO MAPPED HIT — TITLE REQUIRED",
+      `${[
+        easementHits.length ? easementHits.map((result) => summarizeLayer(result, ["PURPOSE", "PURPOSE_LIFECYCLE_STAGE"])).join("; ") : "No ACT easement feature intersected the matched geometry",
+        ...electricitySummary
+      ].join("; ")}. ACT easements are captured from deposited or survey plans and may or may not be registered on the lease. National electricity mapping does not cover every local service or registered right. Obtain a current title and plan search and confirm utilities separately.${utilityIssues.length ? ` Layer issues: ${utilityIssues.join("; ")}.` : ""}`
     );
 
     const developmentDetails = [
@@ -602,7 +653,12 @@ async function runLiveACTChecks(report) {
       overlaySummary,
       "Confirm permitted use, lease purpose, development controls, subdivision/unit-plan conditions and approvals with ACT Planning and Land Authority and the current Territory Plan."
     ];
-    updateRow("Zoning Development Potential", "VERIFY — TERRITORY PLAN", `${developmentDetails.join(". ")}${issuesFor(planningKeys).length ? `. Layer issues: ${issuesFor(planningKeys).join("; ")}` : ""}.`);
+    const developmentIssues = issuesFor(planningKeys);
+    updateRow(
+      "Zoning Development Potential",
+      developmentIssues.length ? "PARTIAL ZONE/OVERLAY SCREEN — VERIFY FEASIBILITY" : "ZONE/OVERLAY SCREENED — VERIFY FEASIBILITY",
+      `${developmentDetails.join(". ")}${developmentIssues.length ? `. Layer issues: ${developmentIssues.join("; ")}` : ""}.`
+    );
 
     const schoolCard = Array.from(suburbGrid.children).find((card) =>
       card.querySelector("strong")?.textContent === "School Catchments"
@@ -613,7 +669,8 @@ async function runLiveACTChecks(report) {
 
     const layerIssues = layerResults
       .filter((result) => result.error || result.exceededTransferLimit)
-      .map((result) => `${result.label}: ${result.error || "the service truncated the result"}`);
+      .map((result) => `${result.label}: ${result.error || "the service truncated the result"}`)
+      .concat(electricityIssues.map((result) => `${result.label}: ${result.error || "the service truncated the result"}`));
     const liveCards = summaryGrid.querySelectorAll(".summary-card");
     if (liveCards[2]) {
       liveCards[2].querySelector(".summary-value").textContent = blockContextOnly
@@ -629,7 +686,7 @@ async function runLiveACTChecks(report) {
         floodHits.length ? "The 1% AEP model extent intersects; this is coverage only." : "No flood-model extent hit; flood risk is not cleared.",
         bushfireHits.length ? "Bushfire-prone mapping intersects." : "No selected bushfire-prone layer hit; risk is not cleared.",
         environmentalHits.length ? "Selected natural-value mapping intersects." : "No selected natural-value hit; ecological clearance is not established.",
-        "Heritage, title/easements, local drainage, school intake and formal planning confirmation require separate verification."
+        `Heritage, title/easements, local drainage, school intake and formal planning confirmation require separate verification. ${airportSummary.length ? "ACT airport/noise mapping intersects." : "No ACT airport/noise feature hit returned."} ${electricitySummary.length ? electricitySummary.join("; ") : "No national electricity feature hit returned; local utilities and title easements remain to be verified."}`
       ].join(" ");
     }
 
@@ -652,7 +709,7 @@ async function runLiveACTChecks(report) {
       blockStage && normalizeActText(blockStage) !== "REGISTERED"
         ? `Mapped block lifecycle is ${blockStage}; confirm registration against the deposited plan and current title.`
         : "",
-      "Flood extent is not a flood-depth/risk result. Bushfire and natural-value layers are screening only; no mapped hit is not a clearance.",
+      `Flood extent is not a flood-depth/risk result. Bushfire and natural-value layers are screening only; no mapped hit is not a clearance. ${airportSummary.length ? `Airport/noise: ${airportSummary.join("; ")}. ` : "No ACT airport/noise feature hit returned. "}${electricitySummary.length ? `Electricity: ${electricitySummary.join("; ")}.` : "No national electricity feature hit returned."}`,
       restrictedHeritage ? "Restricted heritage details were not returned in this report." : "",
       layerIssues.length ? `Unavailable or truncated layers: ${layerIssues.join("; ")}.` : "",
       "Confirm current zoning, flood/drainage, bushfire, heritage, environmental values, title/easements and approvals with the responsible ACT authorities."

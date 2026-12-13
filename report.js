@@ -125,6 +125,17 @@ function makeElement(tag, className, text) {
   return element;
 }
 
+function setMatrixStatus(statusElement, status) {
+  const normalizedStatus = String(status || "").toUpperCase();
+  const hasNoFinding = /\bNO\b.*\b(?:HIT|FEATURE|INTERSECTION|MAPPED|RETURNED|EXTENT)\b/.test(normalizedStatus);
+  const hasDataGap = /\b(?:PARTIAL|UNAVAILABLE|NOT QUERIED)\b/.test(normalizedStatus)
+    || /\bNO\b.*\b(?:LAYER|SERVICE)\b/.test(normalizedStatus);
+  const hasFinding = !hasNoFinding
+    && /\b(?:FLAG|MAPPED|MAPPING|HIT|INTERSECTION|INTERSECTS|PROVISIONAL|CONFIRMED|FEATURE|EXTENT|COVERAGE|ZONE CODE)\b/.test(normalizedStatus);
+  statusElement.textContent = status;
+  statusElement.dataset.tone = hasDataGap ? "partial" : hasFinding ? "detected" : "pending";
+}
+
 function parseAddress(address) {
   address = cleanReportAddress(address);
   const postcodeMatch = address.match(/\b(\d{4})\b/);
@@ -191,7 +202,6 @@ function renderSummary(report) {
 
 function renderMatrix(report) {
   const route = stateRoutes[report.state];
-  const nswVicLiveScreen = ["NSW", "VIC"].includes(report.state);
   const checkCount = ["QLD", "SA", "TAS", "ACT", "NT"].includes(report.state) ? 8 : 7;
   if (!route) {
     pendingCount.textContent = `${checkCount} checks · jurisdiction not identified`;
@@ -216,14 +226,14 @@ function renderMatrix(report) {
     ...(report.state === "NT"
       ? [["Environmental / Natural Values", "VERIFY ON PORTAL", "Check mapped parks/reserves, important wetlands and conservation-significance sites; selected layers are screening only and no hit is not an environmental clearance."]]
       : []),
-    ["Airport / Flight Path", nswVicLiveScreen ? "RUN LIVE CHECK" : "VERIFY ON PORTAL", nswVicLiveScreen
-      ? "Run the state check for mapped airport-planning/noise layers; low-altitude flight paths and WebTrak still require separate review."
-      : `${route?.airport[2] || "Check ANEF and flight-path maps"}; WebTrak and <3,000 ft paths`],
-    ["Utilities / Easements", nswVicLiveScreen ? "RUN LIVE CHECK" : "VERIFY ON PORTAL", nswVicLiveScreen
-      ? "Run the state check for mapped electricity lines/substations; title easements, local distribution, telecoms and other utilities still require verification."
+    ["Airport / Flight Path", route ? "RUN LIVE CHECK" : "VERIFY ON PORTAL", route
+      ? "Run the state check for available airport/noise layers; missing map coverage, low-altitude flight paths and WebTrak still require separate review."
+      : "Check ANEF and flight-path maps; WebTrak and <3,000 ft paths"],
+    ["Utilities / Easements", route ? "RUN LIVE CHECK" : "VERIFY ON PORTAL", route
+      ? "Run the state check for available mapped assets/easements; title easements and assets absent from public datasets still require verification."
       : "Check Digital Atlas of Australia, RFNSA towers, HV transmission easements, title easements and council infrastructure maps"],
-    ["Zoning Development Potential", nswVicLiveScreen ? "RUN LIVE CHECK" : "VERIFY ON PORTAL", nswVicLiveScreen
-      ? "Run the state check for zoning, lot-size/height controls where available and development-related overlays; verify actual feasibility with council and title records."
+    ["Zoning Development Potential", route ? "RUN LIVE CHECK" : "VERIFY ON PORTAL", route
+      ? "Run the state check for available zoning, lot-size/height controls and development overlays; verify actual feasibility with council and title records."
       : "Confirm minimum lot size, density caps, subdivision/granny flat/duplex feasibility and lot registration"]
   ];
   rows.forEach(([category, status, action]) => {
@@ -231,10 +241,67 @@ function renderMatrix(report) {
     tr.dataset.category = category;
     const categoryCell = makeElement("td", "", category);
     const statusCell = document.createElement("td");
-    statusCell.append(makeElement("span", "matrix-status", status));
+    const statusLabel = makeElement("span", "matrix-status");
+    setMatrixStatus(statusLabel, status);
+    statusCell.append(statusLabel);
     tr.append(categoryCell, statusCell, makeElement("td", "", action));
     riskMatrix.append(tr);
   });
+}
+
+async function queryNationalElectricityAssets(geometry, inputSpatialReference, distanceMeters = 0) {
+  if (!geometry || !inputSpatialReference) {
+    throw new Error("A mapped property geometry and spatial reference are required for the national electricity screen.");
+  }
+  const queryGeometry = geometry.spatialReference
+    ? geometry
+    : { ...geometry, spatialReference: { wkid: inputSpatialReference } };
+  return Promise.all([
+    { key: "substations", layerId: 0, label: "Geoscience Australia substations" },
+    { key: "powerLines", layerId: 2, label: "Geoscience Australia power lines" }
+  ].map(async (layer) => {
+    const parameters = new URLSearchParams({
+      f: "json",
+      where: "1=1",
+      geometry: JSON.stringify(queryGeometry),
+      geometryType: queryGeometry.rings ? "esriGeometryPolygon" : "esriGeometryPoint",
+      inSR: String(inputSpatialReference),
+      spatialRel: "esriSpatialRelIntersects",
+      outFields: "*",
+      returnGeometry: "false",
+      resultRecordCount: "100"
+    });
+    if (distanceMeters > 0) {
+      parameters.set("distance", String(distanceMeters));
+      parameters.set("units", "esriSRUnit_Meter");
+    }
+    const url = `https://services.ga.gov.au/gis/rest/services/Electricity_Infrastructure/MapServer/${layer.layerId}/query`;
+    const usePost = parameters.toString().length > 1800;
+    const requestUrl = usePost ? url : `${url}?${parameters.toString()}`;
+    const requestOptions = usePost
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+          body: parameters.toString()
+        }
+      : {};
+    try {
+      const response = await fetch(requestUrl, requestOptions);
+      if (!response.ok) throw new Error(`${layer.label} query returned HTTP ${response.status}`);
+      const data = await response.json();
+      if (data.error) {
+        throw new Error(`${layer.label} query failed${data.error.code ? ` (${data.error.code})` : ""}: ${data.error.message || "unknown service error"}`);
+      }
+      if (!Array.isArray(data.features)) throw new Error(`${layer.label} query returned no feature list`);
+      return {
+        ...layer,
+        features: data.features,
+        exceededTransferLimit: Boolean(data.exceededTransferLimit)
+      };
+    } catch (error) {
+      return { ...layer, error: error.message || String(error), features: [] };
+    }
+  }));
 }
 
 function renderInfrastructure(report) {

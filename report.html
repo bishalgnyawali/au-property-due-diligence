@@ -40,12 +40,19 @@
 
       <section class="summary-grid" id="summary-grid" aria-label="Report summary"></section>
 
-      <section class="section-heading">
+      <section class="section-heading matrix-section-heading">
         <div>
           <p class="eyebrow">PROPERTY RISK & OPPORTUNITY</p>
           <h2>1. Statutory & Overlay Risk Matrix</h2>
         </div>
-        <span class="pending-count" id="pending-count"></span>
+        <div class="matrix-meta">
+          <div class="status-legend" aria-label="Status color legend">
+            <span class="status-legend-detected">Mapped finding</span>
+            <span class="status-legend-partial">Partial or unavailable</span>
+            <span class="status-legend-pending">Verify; no clearance implied</span>
+          </div>
+          <span class="pending-count" id="pending-count"></span>
+        </div>
       </section>
       <section class="matrix-wrap">
         <table class="risk-matrix">

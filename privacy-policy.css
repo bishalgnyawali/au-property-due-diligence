@@ -1,0 +1,36 @@
+:root {
+  color-scheme: light;
+  font-family: "Segoe UI", Arial, sans-serif;
+  color: #172521;
+  background: #f5f7f4;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; padding: 32px 18px; }
+
+main {
+  max-width: 760px;
+  margin: 0 auto;
+  border: 1px solid #e1e7e2;
+  border-radius: 12px;
+  background: #fff;
+  padding: clamp(20px, 5vw, 42px);
+  line-height: 1.65;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: #587268;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+h1 { margin: 0; color: #183c32; font-size: 30px; }
+h2 { margin: 28px 0 8px; color: #244b3b; font-size: 18px; }
+p, li { color: #52635a; font-size: 14px; }
+li { margin: 5px 0; }
+a { color: #315f48; }
+code { overflow-wrap: anywhere; }

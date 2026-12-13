@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Privacy Policy — AU Property Due Diligence</title>
+    <link rel="stylesheet" href="privacy-policy.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">AU PROPERTY DUE DILIGENCE</p>
+        <h1>Privacy Policy</h1>
+        <p>Last updated: 13 December 2026</p>
+      </header>
+
+      <p>This policy describes how the AU Property Due Diligence Chrome extension handles information. The extension is developed by Bishal G. For privacy questions or requests, email <a href="mailto:bish.gnyawali@gmail.com">bish.gnyawali@gmail.com</a>.</p>
+
+      <h2>Information the extension handles</h2>
+      <ul>
+        <li>When you manually create a report, the property address, selected jurisdiction, optional price guide, land size, bedroom count and property type are stored.</li>
+        <li>When you choose “Use address from this listing,” the extension examines the active page's DOM, embedded metadata and visible text in memory to find listing details such as address, price/estimate, land size, bedrooms and property type. It retains only the extracted report fields and page hostname, not the full page text. This happens only after you check the in-product consent box and click the import button.</li>
+        <li>A report creation timestamp is stored with the current report.</li>
+      </ul>
+
+      <h2>Local storage and retention</h2>
+      <p>The current report is stored in Chrome's <code>chrome.storage.local</code> on your device. It is not sent to an extension-owned server, and it is not synchronized by this extension. Creating another report replaces the saved current report. The saved report remains in extension storage until it is replaced or the extension and its stored data are removed through Chrome.</p>
+
+      <h2>Live checks and third-party providers</h2>
+      <p>Live checks run only when you choose the state-check button. Depending on the selected state, the extension sends the property address and/or matched parcel geometry to the relevant public mapping service to perform geocoding or spatial queries. Optional price, land-size, bedroom and property-type fields are not sent in these mapping requests.</p>
+      <ul>
+        <li>New South Wales: <code>api.apps1.nsw.gov.au</code> (NSW planning services).</li>
+        <li>Victoria: <code>plan-gis.mapshare.vic.gov.au</code> (VicPlan).</li>
+        <li>Queensland: <code>spatial-gis.information.qld.gov.au</code>.</li>
+        <li>Western Australia: <code>services.slip.wa.gov.au</code> and <code>public-services.slip.wa.gov.au</code>.</li>
+        <li>South Australia: <code>lsa1.geohub.sa.gov.au</code> and <code>services.geohub.sa.gov.au</code>.</li>
+        <li>Tasmania: <code>services.thelist.tas.gov.au</code> (LIST).</li>
+        <li>Australian Capital Territory: ACT public ArcGIS services at <code>services1.arcgis.com</code>.</li>
+        <li>Northern Territory: <code>nrmaps.nt.gov.au</code> (NR Maps).</li>
+        <li>Geoscience Australia: <code>services.ga.gov.au</code> for national electricity mapping where that check is available.</li>
+      </ul>
+      <p>The extension does not control these providers' retention, server logs or privacy practices. Their terms and policies apply to information they receive. NT live checks use the browser's NR Maps session where available; the browser may send existing NR Maps cookies to <code>nrmaps.nt.gov.au</code> with those requests.</p>
+
+      <h2>Links to other services</h2>
+      <p>If you choose to open an official source link, your browser connects to that website. Some source links may include a search term such as a street or locality. The destination site's own privacy policy applies.</p>
+
+      <h2>Security and use</h2>
+      <p>Requests made by the extension use HTTPS. The extension has no analytics, advertising, tracking or developer-operated data collection service. Listing-page details are read only for the report feature after your explicit in-product action.</p>
+
+      <h2>Your choices</h2>
+      <p>You can decline the consent box and use none of the import or report features. You can remove the extension through Chrome to remove its locally stored report. You may contact the developer at <a href="mailto:bish.gnyawali@gmail.com">bish.gnyawali@gmail.com</a> with privacy questions.</p>
+    </main>
+  </body>
+</html>

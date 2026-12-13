@@ -285,7 +285,7 @@ async function runLiveWAChecks(report) {
     const bushfireRow = riskMatrix.querySelector('[data-category="Bushfire Risk"]');
     if (bushfireRow) {
       const status = bushfireRow.querySelector(".matrix-status");
-      status.textContent = hasBpa ? "FLAG" : "VERIFY ON PORTAL";
+      setMatrixStatus(status, hasBpa ? "FLAG" : "VERIFY ON PORTAL");
       const actionCell = bushfireRow.cells[2];
       actionCell.textContent = hasBpa
         ? "INTERSECTS the DFES Property Boundaries BPA (LGATE-260). Confirm BAL, local planning controls and the current designated map."
@@ -294,7 +294,7 @@ async function runLiveWAChecks(report) {
 
     const planningRow = riskMatrix.querySelector('[data-category="Planning Zone"]');
     if (planningRow) {
-      planningRow.querySelector(".matrix-status").textContent = regionScheme ? "CONFIRMED — REGION SCHEME" : "VERIFY ON PORTAL";
+      setMatrixStatus(planningRow.querySelector(".matrix-status"), regionScheme ? "CONFIRMED — REGION SCHEME" : "VERIFY ON PORTAL");
       planningRow.cells[2].textContent = regionScheme
         ? `${regionScheme.reg_scheme || "Region scheme"} — ${regionScheme.descriptio || regionScheme.rs_class || "zone/reserve"} (${regionScheme.rs_class || "zone/reserve"}). This is a region-scheme result, not the local R-Code or scheme zoning.`
         : "No WA Region Scheme zone/reserve feature returned. Verify local planning scheme, R-Codes and zoning on PlanWA.";
@@ -302,7 +302,7 @@ async function runLiveWAChecks(report) {
 
     const heritageRow = riskMatrix.querySelector('[data-category="Heritage / Character"]');
     if (heritageRow) {
-      heritageRow.querySelector(".matrix-status").textContent = "VERIFY — INHERIT";
+      setMatrixStatus(heritageRow.querySelector(".matrix-status"), "VERIFY — INHERIT");
       heritageRow.cells[2].textContent =
         `Search inHerit for ${parsed.roadName}${parsed.roadType ? ` ${parsed.roadType}` : ""}, ${parsed.locality}${parsed.postcode ? ` ${parsed.postcode}` : ""}. Confirm State Register status, Municipal Inventory/local heritage list and heritage character controls with the LGA. No parcel heritage layer result was available.`;
     }
@@ -318,7 +318,7 @@ async function runLiveWAChecks(report) {
         details.push("No structure-plan boundary intersected the matched parcel.");
       }
       details.push("Local R-Codes, density and minimum-lot controls require the LGA scheme.");
-      developmentRow.querySelector(".matrix-status").textContent = structurePlan ? "PROVISIONAL" : "PARTIAL";
+      setMatrixStatus(developmentRow.querySelector(".matrix-status"), structurePlan ? "PROVISIONAL" : "PARTIAL");
       developmentRow.cells[2].textContent = details.join(" ");
     }
 
@@ -340,7 +340,7 @@ async function runLiveWAChecks(report) {
       const floodStatus = floodWayFringe || floodDevelopment || floodplain
         ? "FLAG"
         : "VERIFY ON PORTAL";
-      floodRow.querySelector(".matrix-status").textContent = floodStatus;
+      setMatrixStatus(floodRow.querySelector(".matrix-status"), floodStatus);
       floodRow.cells[2].textContent = floodDetails.join(" ");
     }
 
@@ -352,7 +352,7 @@ async function runLiveWAChecks(report) {
       const action = airportHits.length
         ? `FLAG — intersects ${airportHits.join(" and ")}. Check ANEF contours, aircraft-noise disclosure and operational flight paths with WebTrak.`
         : "No Perth or Jandakot airport planning polygon intersected the matched parcel. Flight-path and ANEF verification still required.";
-      airportRow.querySelector(".matrix-status").textContent = airportHits.length ? "FLAG — SAFEGUARD AREA" : "VERIFY — FLIGHT PATH";
+      setMatrixStatus(airportRow.querySelector(".matrix-status"), airportHits.length ? "FLAG — SAFEGUARD AREA" : "VERIFY — FLIGHT PATH");
       airportRow.cells[2].textContent = action;
     }
 
@@ -366,7 +366,7 @@ async function runLiveWAChecks(report) {
       if (waterPipeFeatures.length) utilityHits.push(`${waterPipeFeatures.length} water-pipe intersection(s)`);
       if (sewerPipeFeatures.length) utilityHits.push(`${sewerPipeFeatures.length} sewer-pipe intersection(s)`);
       if (drainagePipeFeatures.length) utilityHits.push(`${drainagePipeFeatures.length} drainage-pipe intersection(s)`);
-      utilitiesRow.querySelector(".matrix-status").textContent = utilityHits.length ? "PARTIAL — MAPPED HITS" : "PARTIAL — NO MAPPED HIT";
+      setMatrixStatus(utilitiesRow.querySelector(".matrix-status"), utilityHits.length ? "PARTIAL — MAPPED HITS" : "PARTIAL — NO MAPPED HIT");
       utilitiesRow.cells[2].textContent = utilityHits.length
         ? `${utilityHits.join("; ")}. Title easements, RFNSA mobile sites and non-mapped council infrastructure still require verification.`
         : "No intersecting or ~300 m-mapped utility feature was returned in the selected public layers. Title easements, RFNSA mobile sites and council infrastructure still require verification.";

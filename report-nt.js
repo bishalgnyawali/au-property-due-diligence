@@ -400,6 +400,16 @@ async function runLiveNTChecks(report) {
       "NR Maps cadastral geometry"
     );
     const parcelShape = ntPolygonShape(geometry);
+    const electricityGeometry = {
+      rings: [
+        parcelShape.points.map((point) => [point.x, point.y]),
+        ...(parcelShape.holes || []).map((ring) => ring.map((point) => [point.x, point.y]))
+      ],
+      spatialReference: { wkid: 4283 }
+    };
+    const electricityResults = await queryNationalElectricityAssets(electricityGeometry, 4283);
+    const electricityHits = electricityResults.filter((result) => result.features.length);
+    const electricityIssues = electricityResults.filter((result) => result.error || result.exceededTransferLimit);
     const parcelLabel = String(parcel.parcel_label || parcel.parcel || "").trim();
     const locationName = String(parcel.location_name || "").trim();
     const surveyPlan = String(parcel.survey_plan_number || "").replace(/\s+/g, " ").trim();
@@ -456,7 +466,7 @@ async function runLiveNTChecks(report) {
     const updateRow = (category, status, action) => {
       const row = riskMatrix.querySelector(`[data-category="${category}"]`);
       if (!row) return;
-      row.querySelector(".matrix-status").textContent = status;
+      setMatrixStatus(row.querySelector(".matrix-status"), status);
       row.cells[2].textContent = action;
     };
 
@@ -492,14 +502,23 @@ async function runLiveNTChecks(report) {
       "VERIFY — NO LIVE LAYER",
       "No NT Heritage Register or local heritage overlay query was available through the selected NR Maps services. Search the NT Heritage Register and confirm local controls with the relevant authority."
     );
+    const electricitySummary = electricityHits.map((result) =>
+      `${result.label}: ${result.features.length} mapped feature${result.features.length === 1 ? "" : "s"}`
+    );
     updateRow(
       "Utilities / Easements",
-      "NOT QUERIED — TITLE REQUIRED",
-      "NR Maps cadastre data does not establish registered title interests, easements or complete utility coverage. Obtain a current NT Land Titles Office title and plan search and confirm services with the relevant authorities."
+      electricityIssues.length ? (electricityHits.length ? "PARTIAL — MAPPED ELECTRICITY" : "ELECTRICITY DATA UNAVAILABLE — TITLE REQUIRED")
+        : electricityHits.length ? "MAPPED ELECTRICITY ASSET — TITLE VERIFY" : "NO MAPPED ELECTRICITY HIT — TITLE REQUIRED",
+      `${electricitySummary.length ? electricitySummary.join("; ") : "No national power-line or substation feature intersected the matched parcel"}. This national screen does not cover local distribution, telecommunications, water/gas assets or registered title easements. Obtain a current NT Land Titles Office title and plan search and confirm services with the relevant authorities.${electricityIssues.length ? ` Layer issues: ${electricityIssues.map((result) => result.error || `${result.label} result truncated`).join("; ")}.` : ""}`
+    );
+    updateRow(
+      "Airport / Flight Path",
+      "VERIFY — NO NT AIRPORT/NOISE SERVICE",
+      "No parcel-level NT airport-environs, ANEF or low-altitude flight-path layer is exposed by the NR Maps services used in this check. Verify airport noise and flight paths with Airservices WebTrak and the relevant airport/operator."
     );
     updateRow(
       "Zoning Development Potential",
-      "VERIFY — SCHEME CONTROLS",
+      townPlanningZone ? "CADASTRE ZONE CODE — VERIFY FEASIBILITY" : "NO ZONE CODE — VERIFY SCHEME",
       `${parcelReference || "NR Maps cadastral parcel matched"}${townPlanningZone ? `; town-planning code ${townPlanningZone}` : ""}. Confirm the current planning scheme, minimum lot size, subdivision, permitted use, approvals and development feasibility with DIPL and the relevant local authority.`
     );
 
@@ -518,11 +537,12 @@ async function runLiveNTChecks(report) {
         townPlanningZone ? `NR Maps town-planning code ${townPlanningZone}; confirm current controls.` : "No town-planning code returned; planning verification remains necessary.",
         floodHits.length ? "A selected 2100 storm-surge feature intersects; other flood hazards remain unchecked." : "No selected 2100 storm-surge feature returned; flood risk is not cleared.",
         environmentHits.length ? "Selected natural-value mapping intersects." : "No selected natural-value feature returned; environmental clearance is not established.",
-        "Bushfire risk, heritage, title/easements, school intake and local planning confirmation require separate verification."
+        `Bushfire risk, heritage, title/easements, school intake and local planning confirmation require separate verification. ${electricitySummary.length ? electricitySummary.join("; ") : "No national electricity feature hit returned."}`
       ].join(" ");
     }
 
-    const partialData = layerResults.some((result) => result.error);
+    const partialData = layerResults.some((result) => result.error || result.exceededTransferLimit)
+      || electricityIssues.length > 0;
     const selectionRestoreFailures = layerResults
       .filter((result) => result.error && /restor/i.test(result.error));
     const selectionStatus = selectionRestoreFailures.length
@@ -539,7 +559,7 @@ async function runLiveNTChecks(report) {
       `${String(matchedAddress.d1 || report.address).replace(/^Address:\s*/i, "")}. ${parcelReference || "NR Maps cadastral parcel matched"}; matched to one street-number, street, locality and parcel record. NR Maps does not return a postcode for this match.`,
       townPlanningZone ? `Cadastral town-planning code ${townPlanningZone} is indicative only and requires current planning-scheme confirmation.` : "",
       selectionStatus,
-      "Riverine/local flood, NT Heritage Register, full planning overlays, bushfire assessment, schools, title/easements and approvals were not verified."
+      `Riverine/local flood, NT Heritage Register, full planning overlays, bushfire assessment, schools, title/easements and approvals were not verified. ${electricitySummary.length ? `Electricity screen: ${electricitySummary.join("; ")}.` : "No national electricity feature hit returned; local utilities and title easements remain unchecked."} NT airport/flight-path mapping was not available.`
     ].filter(Boolean).join(" ");
   } catch (error) {
     liveCheckTitle.textContent = "Northern Territory live check unavailable";

@@ -79,7 +79,7 @@ function firstQldAttribute(attributes, names) {
   return "";
 }
 
-async function queryQldArcgisLayer(layerUrl, geometry, label, returnGeometry = false) {
+async function queryQldArcgisLayer(layerUrl, geometry, label, returnGeometry = false, distanceMeters = 0) {
   const parameters = new URLSearchParams({
     geometry: JSON.stringify(geometry),
     geometryType: geometry.rings ? "esriGeometryPolygon" : "esriGeometryPoint",
@@ -90,7 +90,22 @@ async function queryQldArcgisLayer(layerUrl, geometry, label, returnGeometry = f
     returnGeometry: String(returnGeometry),
     f: "json"
   });
-  const response = await fetch(`${layerUrl}/query?${parameters.toString()}`);
+  if (distanceMeters > 0) {
+    parameters.set("distance", String(distanceMeters));
+    parameters.set("units", "esriSRUnit_Meter");
+  }
+  const requestUrl = `${layerUrl}/query`;
+  const usePost = parameters.toString().length > 1800;
+  const response = await fetch(
+    usePost ? requestUrl : `${requestUrl}?${parameters.toString()}`,
+    usePost
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+          body: parameters.toString()
+        }
+      : {}
+  );
   if (!response.ok) throw new Error(`${label} query returned HTTP ${response.status}`);
   const data = await response.json();
   if (data.error) {
@@ -103,7 +118,13 @@ async function queryQldArcgisLayer(layerUrl, geometry, label, returnGeometry = f
 async function queryQldLayers(definitions, geometry) {
   return Promise.all(definitions.map(async (definition) => {
     try {
-      const features = await queryQldArcgisLayer(definition.url, geometry, definition.label);
+      const features = await queryQldArcgisLayer(
+        definition.url,
+        geometry,
+        definition.label,
+        false,
+        definition.distanceMeters || 0
+      );
       return { ...definition, features };
     } catch (error) {
       return { ...definition, error: error.message || String(error) };
@@ -237,7 +258,10 @@ async function runLiveQLDChecks(report) {
       { key: "primarySchool", label: "Primary state school catchment", url: `${serviceRoot}/Society/SchoolsAndSchoolCatchments/MapServer/1` },
       { key: "juniorSchool", label: "Junior secondary school catchment", url: `${serviceRoot}/Society/SchoolsAndSchoolCatchments/MapServer/2` },
       { key: "seniorSchool", label: "Senior secondary school catchment", url: `${serviceRoot}/Society/SchoolsAndSchoolCatchments/MapServer/3` },
-      { key: "easementParcels", label: "Mapped DCDB easement parcel", url: `${serviceRoot}/PlanningCadastre/LandParcelPropertyFramework/MapServer/9` }
+      { key: "easementParcels", label: "Mapped DCDB easement parcel", url: `${serviceRoot}/PlanningCadastre/LandParcelPropertyFramework/MapServer/9` },
+      { key: "airportPlaces", label: "Queensland airport within 5 km", url: `${serviceRoot}/Location/Places/MapServer/19`, distanceMeters: 5000 },
+      { key: "airportArea", label: "Queensland mapped airport area", url: `${serviceRoot}/Transportation/OtherTransport/MapServer/175` },
+      { key: "airportRunway", label: "Queensland airport runway/taxiway", url: `${serviceRoot}/Transportation/OtherTransport/MapServer/174` }
     ];
     const layerResults = await queryQldLayers(definitions, parcel.geometry);
     const resultsByKey = new Map(layerResults.map((result) => [result.key, result]));
@@ -265,11 +289,20 @@ async function runLiveQLDChecks(report) {
     const schoolErrors = errorsFor(schoolKeys);
     const easementResult = resultFor("easementParcels");
     const easementErrors = errorsFor(["easementParcels"]);
+    const airportKeys = ["airportPlaces", "airportArea", "airportRunway"];
+    const airportHits = hitsFor(airportKeys);
+    const airportErrors = errorsFor(airportKeys);
+    const electricityResults = await queryNationalElectricityAssets(
+      parcel.geometry,
+      Number(parcel.geometry.spatialReference?.wkid || 4326)
+    );
+    const electricityHits = electricityResults.filter((result) => result.features.length);
+    const electricityErrors = electricityResults.filter((result) => result.error || result.exceededTransferLimit);
 
     const updateRow = (category, status, action) => {
       const row = riskMatrix.querySelector(`[data-category="${category}"]`);
       if (!row) return;
-      row.querySelector(".matrix-status").textContent = status;
+      setMatrixStatus(row.querySelector(".matrix-status"), status);
       row.cells[2].textContent = action;
     };
 
@@ -336,20 +369,36 @@ async function runLiveQLDChecks(report) {
       );
     }
 
-    if (easementErrors.length) {
+    const easementCount = easementResult?.features?.length || 0;
+    const electricitySummary = electricityHits.map((result) =>
+      `${result.label}: ${result.features.length} mapped feature${result.features.length === 1 ? "" : "s"}`
+    );
+    const utilitySummary = [
+      easementCount ? `${easementCount} DCDB easement parcel feature(s)` : "",
+      ...electricitySummary
+    ].filter(Boolean);
+    const utilityIssues = [...easementErrors, ...electricityErrors];
+    if (easementErrors.length && electricityErrors.length === electricityResults.length) {
       updateRow(
         "Utilities / Easements",
-        "CHECK UNAVAILABLE — TITLE REQUIRED",
-        `The public DCDB easement-parcel layer could not be queried (${easementErrors[0].error}). Obtain a current title search and confirm registered easements with a conveyancer.`
+        "MAPPED ASSET CHECK UNAVAILABLE — TITLE REQUIRED",
+        `DCDB easement lookup: ${easementErrors[0].error}. National electricity layers: ${electricityErrors.map((result) => result.error || `${result.label} result truncated`).join("; ")}. Obtain a current title search and confirm services with the relevant providers.`
       );
     } else {
-      const easementCount = easementResult?.features?.length || 0;
       updateRow(
         "Utilities / Easements",
-        easementCount ? "PARTIAL — MAPPED EASEMENT" : "PARTIAL — TITLE SEARCH REQUIRED",
-        `${easementCount} mapped DCDB easement parcel feature${easementCount === 1 ? "" : "s"} intersected the matched parcel. The DCDB layer does not show all registered title easements; obtain a current title search and confirm with a conveyancer.`
+        utilityIssues.length ? (utilitySummary.length ? "PARTIAL — MAPPED ASSET/EASEMENT" : "PARTIAL CHECK — TITLE SEARCH REQUIRED")
+          : utilitySummary.length ? "MAPPED ASSET/EASEMENT — TITLE VERIFY" : "NO MAPPED HIT — TITLE SEARCH REQUIRED",
+        `${utilitySummary.length ? utilitySummary.join("; ") : "No mapped DCDB easement parcel or national electricity asset intersected the parcel"}${utilityIssues.length ? `. Layer issues: ${utilityIssues.map((result) => result.error || `${result.label} result truncated`).join("; ")}.` : ""} Neither public layer shows all registered title easements or local utility assets; obtain a current title search and confirm services with the relevant providers.`
       );
     }
+
+    updateRow(
+      "Airport / Flight Path",
+      airportErrors.length ? (airportHits.length ? "PARTIAL — AIRPORT PROXIMITY SCREEN" : "AIRPORT LAYERS UNAVAILABLE — VERIFY")
+        : airportHits.length ? "AIRPORT PROXIMITY / AREA MAPPED — VERIFY" : "NO SELECTED AIRPORT HIT — NOT CLEAR",
+      `${airportHits.length ? airportHits.map((result) => `${result.label} (${result.features.length} feature${result.features.length === 1 ? "" : "s"})`).join("; ") : "No Queensland airport point within 5 km, airport-area or runway intersection returned"}. Queensland mapping is not ANEF or low-altitude flight-path data; check Airservices WebTrak and airport-specific controls.${airportErrors.length ? ` Unavailable layers: ${airportErrors.map((result) => `${result.label}: ${result.error}`).join("; ")}.` : ""}`
+    );
 
     const schoolCard = Array.from(suburbGrid.children).find((card) =>
       card.querySelector("strong")?.textContent === "School Catchments"
@@ -378,7 +427,9 @@ async function runLiveQLDChecks(report) {
         councilName ? `Matched local authority: ${councilName}.` : "Local authority not returned; identify it from the parcel location, not postcode.",
         environmentHits.length ? "MSES/wetland mapping intersects." : "No selected MSES/wetland hit returned.",
         floodHits.length ? "FloodCheck study mapping intersects; it is not a flood-risk result." : "No FloodCheck study boundary returned; flood risk is not cleared.",
-        `${councilPossessive} planning, property-level flood, bushfire, heritage, airport and title checks still require verification.`
+        `${councilPossessive} planning, property-level flood, bushfire, heritage, ANEF/flight-path and title checks still require verification.`,
+        airportHits.length ? "Mapped Queensland airport-related feature returned." : "No airport feature returned; airport risk is not cleared.",
+        electricityHits.length ? "Mapped national electricity infrastructure intersects the parcel." : "No national electricity feature hit returned; local utilities and easements remain unchecked."
       ].join(" ");
     }
 
@@ -388,7 +439,7 @@ async function runLiveQLDChecks(report) {
       floodHits.length ? "FLOODCHECK STUDY AREA" : "FLOOD RISK: NOT CLEARED",
       layerResults.some((result) => result.error) ? "PARTIAL DATA" : ""
     ].filter(Boolean).join(" · ");
-    liveCheckDetail.textContent = `${candidate.address || candidate.attributes?.LongLabel || report.address}. ${lotPlan}${Number.isFinite(lotArea) ? `; DCDB area ${lotArea.toLocaleString("en-AU")} m²` : ""}${councilName ? `; local authority ${councilName}` : ""}. ${floodDescription}. FloodCheck is not a property-level flood-risk assessment. Confirm ${councilPossessive} zoning, local flood/overland flow, bushfire, heritage, airport, title easements and approvals with the relevant authorities.`;
+    liveCheckDetail.textContent = `${candidate.address || candidate.attributes?.LongLabel || report.address}. ${lotPlan}${Number.isFinite(lotArea) ? `; DCDB area ${lotArea.toLocaleString("en-AU")} m²` : ""}${councilName ? `; local authority ${councilName}` : ""}. ${floodDescription}. FloodCheck is not a property-level flood-risk assessment. ${airportHits.length ? `Queensland airport screen: ${airportHits.map((result) => result.label).join("; ")}. ` : "No selected Queensland airport feature returned; flight-path risk is not cleared. "}${electricityHits.length ? `Electricity screen: ${electricitySummary.join("; ")}. ` : "No national electricity feature hit returned; local network and title easements remain unchecked. "}Confirm ${councilPossessive} zoning, local flood/overland flow, bushfire, heritage, ANEF/flight path, title easements and approvals with the relevant authorities.`;
   } catch (error) {
     liveCheckTitle.textContent = "Queensland live check unavailable";
     liveCheckDetail.textContent = `${error.message}. Verify the address and parcel with Queensland Government and the appropriate local council sources.`;
